@@ -7,18 +7,18 @@
     "license": "MIT",
     "require": {
         "php": "^8.4",
+        "ext-exif": "*",
         "ext-gd": "*",
         "ext-pdo": "*",
         "ext-pdo_mysql": "*",
-        "ext-exif": "*",
         "intervention/image": "^4.4",
         "laravel/framework": "^12.0",
         "laravel/sanctum": "^4.0",
         "laravel/tinker": "^2.10.1",
         "resend/resend-laravel": "^1.7",
         "stripe/stripe-php": "^24.0",
-        "symfony/brevo-mailer": "^7",
-        "symfony/http-client": "^7"
+        "symfony/brevo-mailer": "^8.1",
+        "symfony/http-client": "^8.2"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",

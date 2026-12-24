@@ -44,4 +44,8 @@ return [
         'secret' => env('STRIPE_SECRET'),                 // Secret key (server-side only).
         'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'), // Signing secret for webhook verification.
     ], // End stripe config.
+
+        'brevo' => [ // Brevo (HTTP API) mail settings.
+        'key' => env('BREVO_API_KEY'), // API key (xkeysib-...) from Brevo dashboard.
+    ],
 ];
