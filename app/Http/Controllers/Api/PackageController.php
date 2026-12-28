@@ -3,6 +3,7 @@
 
 namespace App\Http\Controllers\Api; // Folder: app/Http/Controllers/Api.
 
+use App\Enums\ErrorCode; // Canonical machine codes.
 use App\Http\Controllers\Controller; // Laravel base controller.
 use App\Http\Requests\Admin\StorePackageRequest; // Validation for creating a package.
 use App\Http\Requests\Admin\UpdatePackageRequest; // Validation for updating a package.
@@ -50,13 +51,13 @@ class PackageController extends Controller // Handles /packages and /admin/packa
     public function show(Package $package): JsonResponse // GET /packages/{slug} — public single package.
     {
         if (!$package->is_active) { // Public should not see deactivated packages.
-            return ApiResponse::error('Package not found.', 404); // Treat inactive as missing.
+            return ApiResponse::error('Package not found.', 404, null, ErrorCode::PackageInactive->value); // Treat inactive as missing.
         }
 
         return ApiResponse::success(new PackageResource($package), 'Package retrieved.'); // Return single package.
     }
 
-        public function adminIndex(): JsonResponse // GET /admin/packages — all packages for the admin table.
+    public function adminIndex(): JsonResponse // GET /admin/packages — all packages for the admin table.
     {
         $packages = Package::orderByDesc('is_active') // Active packages first.
             ->orderByDesc('created_at')               // Newest first within each group.
@@ -64,7 +65,7 @@ class PackageController extends Controller // Handles /packages and /admin/packa
 
         return ApiResponse::success(PackageResource::collection($packages), 'All packages retrieved.'); // Return list.
     }
-    
+
     public function store(StorePackageRequest $request): JsonResponse // POST /admin/packages — create.
     {
         $data = $request->validated(); // Get validated fields.
@@ -118,7 +119,7 @@ class PackageController extends Controller // Handles /packages and /admin/packa
             ->exists(); // ...any? yes/no.
 
         if ($hasActiveBookings) { // If active bookings exist...
-            return ApiResponse::error('Cannot delete a package with active bookings.', 409); // ...block deletion.
+            return ApiResponse::error('Cannot delete a package with active bookings.', 409, null, ErrorCode::PackageHasActiveBookings->value); // ...block deletion.
         }
 
         $hasAnyBookings = Booking::where('package_id', $package->id)->exists(); // Any booking (even delivered/cancelled)?

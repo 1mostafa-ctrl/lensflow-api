@@ -3,6 +3,7 @@
 
 namespace App\Http\Controllers\Api; // Folder: app/Http/Controllers/Api.
 
+use App\Enums\ErrorCode; // Canonical machine codes.
 use App\Http\Controllers\Controller; // Base controller.
 use App\Http\Requests\Auth\LoginRequest; // Login validation.
 use App\Http\Requests\Auth\ResetPasswordRequest; // Reset password validation.
@@ -33,11 +34,11 @@ class AuthController extends Controller // Controller for all auth endpoints.
         $user = User::where('email', $email)->first(); // Find user.
 
         if (!$user || !Hash::check($credentials['password'], $user->password)) { // Bad email or password?
-            return ApiResponse::error('Invalid email or password.', 401); // Return 401.
+            return ApiResponse::error('Invalid email or password.', 401, null, ErrorCode::InvalidCredentials->value); // Return 401.
         }
 
         if (!$user->email_verified_at) { // Unverified account?
-            return ApiResponse::error('Email is not verified.', 403); // Return 403.
+            return ApiResponse::error('Email is not verified.', 403, null, ErrorCode::EmailNotVerified->value); // Return 403.
         }
 
         $token = $user->createToken('api')->plainTextToken; // Create Sanctum token.
@@ -89,7 +90,7 @@ class AuthController extends Controller // Controller for all auth endpoints.
         $otp = $this->otpService->verify($data['email'], 'registration', $data['code']); // Check the OTP.
 
         if (!$otp) { // Invalid or expired code?
-            return ApiResponse::error('Invalid or expired verification code.', 422); // Return 422.
+            return ApiResponse::error('Invalid or expired verification code.', 422, null, ErrorCode::OtpInvalid->value); // Return 422.
         }
 
         $payload = $otp->payload; // Grab stored registration data from OTP record.
@@ -141,13 +142,13 @@ class AuthController extends Controller // Controller for all auth endpoints.
         $otp = $this->otpService->verify($data['email'], 'password_reset', $data['code']); // Verify reset OTP.
 
         if (!$otp) { // Invalid/expired code?
-            return ApiResponse::error('Invalid or expired reset code.', 422); // Return 422.
+            return ApiResponse::error('Invalid or expired reset code.', 422, null, ErrorCode::OtpInvalid->value); // Return 422.
         }
 
         $user = User::where('email', strtolower($data['email']))->first(); // Find the user.
 
         if (!$user) { // Shouldn't happen if OTP existed, but check anyway.
-            return ApiResponse::error('User not found.', 404); // Return 404.
+            return ApiResponse::error('User not found.', 404, null, ErrorCode::NotFound->value); // Return 404.
         }
 
         $user->password = $data['password']; // Assign new plain password; the model cast will hash it.

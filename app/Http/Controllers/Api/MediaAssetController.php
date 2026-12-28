@@ -3,6 +3,7 @@
 
 namespace App\Http\Controllers\Api; // Namespace.
 
+use App\Enums\ErrorCode; // Canonical machine codes.
 use App\Http\Controllers\Controller; // Base controller.
 use App\Http\Resources\MediaAssetResource; // Media JSON.
 use App\Http\Responses\ApiResponse; // Response wrapper.
@@ -87,7 +88,9 @@ class MediaAssetController extends Controller // Media endpoints.
             if ($selectedCount >= $booking->package->included_photos) { // If cap reached...
                 return ApiResponse::error( // ...block selection.
                     'Selection limit reached. Your package includes '.$booking->package->included_photos.' photos.',
-                    422
+                    422,
+                    null,
+                    ErrorCode::MediaSelectionLimit->value,
                 );
             }
         }
@@ -107,17 +110,17 @@ class MediaAssetController extends Controller // Media endpoints.
         $this->authorize('view', $booking); // Must be owner or admin.
 
         if ($booking->client_id !== $request->user()->id) { // Only the client owner can submit picks.
-            return ApiResponse::error('Only the booking owner can submit selections.', 403); // Block others.
+            return ApiResponse::error('Only the booking owner can submit selections.', 403, null, ErrorCode::Forbidden->value); // Block others.
         }
 
         if ($booking->status !== 'proofs_ready') { // Must be in proofing stage.
-            return ApiResponse::error('Selections can only be submitted when proofs are ready.', 422); // Block.
+            return ApiResponse::error('Selections can only be submitted when proofs are ready.', 422, null, ErrorCode::MediaNotReady->value); // Block.
         }
 
         $selectedCount = $booking->mediaAssets->where('is_selected_by_client', true)->count(); // Count selected.
 
         if ($selectedCount < 1) { // Must pick at least one photo.
-            return ApiResponse::error('Please select at least one photo before submitting.', 422); // Block.
+            return ApiResponse::error('Please select at least one photo before submitting.', 422, null, ErrorCode::MediaSelectionInvalid->value); // Block.
         }
 
         $updated = $this->scheduler->transitionStatus($booking, 'client_selected', $request->user(), "Client selected {$selectedCount} photos."); // Advance status.
@@ -169,7 +172,7 @@ class MediaAssetController extends Controller // Media endpoints.
         $disk = Storage::disk('local'); // Private disk for originals.
 
         if (!$disk->exists($asset->original_path)) { // Missing file?
-            return ApiResponse::error('Original file not found on storage.', 404); // Return 404.
+            return ApiResponse::error('Original file not found on storage.', 404, null, ErrorCode::MediaNotFoundOnDisk->value); // Return 404.
         }
 
         $filename = basename($asset->original_path); // Download filename.

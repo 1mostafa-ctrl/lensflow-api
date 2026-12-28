@@ -3,6 +3,7 @@
 
 namespace App\Http\Controllers\Api; // Namespace.
 
+use App\Enums\ErrorCode; // Canonical machine codes.
 use App\Http\Controllers\Controller; // Base controller.
 use App\Http\Resources\InvoiceResource; // Invoice JSON.
 use App\Http\Responses\ApiResponse; // Response helper.
@@ -33,7 +34,7 @@ class InvoiceController extends Controller // Invoice endpoints.
         $this->authorize('view', $invoice); // Owner or admin only.
 
         if ($invoice->payment_status === 'paid') { // Already paid?
-            return ApiResponse::error('Invoice is already paid.', 409); // Don't create another intent.
+            return ApiResponse::error('Invoice is already paid.', 409, null, ErrorCode::InvoiceAlreadyPaid->value); // Don't create another intent.
         }
 
         $data = $request->validate([ // Validate intent type.
@@ -43,7 +44,7 @@ class InvoiceController extends Controller // Invoice endpoints.
         try { // Attempt creation.
             $intent = $this->payments->createStripeIntent($invoice, $data['type'] ?? 'deposit'); // Create intent.
         } catch (ValidationException $e) { // Stripe not configured?
-            return ApiResponse::error($e->getMessage(), 422); // Return clean 422.
+            return ApiResponse::error($e->getMessage(), 422, null, ErrorCode::PaymentConfigError->value); // Return clean 422.
         }
 
         return ApiResponse::success($intent, 'Stripe PaymentIntent created.'); // Return client_secret + intent details.
@@ -62,7 +63,7 @@ class InvoiceController extends Controller // Invoice endpoints.
         try { // Attempt verification + completion.
             $updated = $this->payments->verifyAndCompleteIntent($invoice, $data['intent_id']); // Verify + mark paid + unlock + email.
         } catch (ValidationException $e) { // Not succeeded / mismatch?
-            return ApiResponse::error($e->getMessage(), 422); // Return 422.
+            return ApiResponse::error($e->getMessage(), 422, null, ErrorCode::PaymentVerifyFailed->value); // Return 422.
         }
 
         return ApiResponse::success(new InvoiceResource($updated), 'Payment verified.'); // Return updated invoice.
@@ -125,9 +126,9 @@ class InvoiceController extends Controller // Invoice endpoints.
                 (string) $request->header('Stripe-Signature', '') // Stripe signature header.
             );
         } catch (ValidationException $e) { // Missing config?
-            return ApiResponse::error($e->getMessage(), 422);
+            return ApiResponse::error($e->getMessage(), 422, null, ErrorCode::PaymentConfigError->value);
         } catch (\Throwable $e) { // Bad signature or other error.
-            return ApiResponse::error('Webhook error: '.$e->getMessage(), 400);
+            return ApiResponse::error('Webhook error: '.$e->getMessage(), 400, null, ErrorCode::WebhookError->value);
         }
 
         return ApiResponse::success($invoice ? new InvoiceResource($invoice) : null, 'Webhook processed.'); // Ack.
